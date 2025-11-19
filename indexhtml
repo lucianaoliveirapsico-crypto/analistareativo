@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Analista Reativo</title>
+<style>
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial; margin:0; padding:20px; background:#fafafa; color:#111; }
+.wrap { max-width:720px; margin:40px auto; text-align:center; }
+.btn { background:#0a6cff; color:#fff; border:none; padding:14px 22px; border-radius:12px; font-size:18px; cursor:pointer; }
+#chatbox { display:none; position:fixed; inset:0; background:#fff; z-index:9999; }
+#panel { max-width:720px; margin:20px auto; padding:12px; }
+#log { height:60vh; overflow:auto; border:1px solid #eee; padding:12px; border-radius:8px; background:#fff; }
+.msg { margin:8px 0; padding:8px 12px; border-radius:10px; max-width:85%; }
+.user { background:#e6f0ff; margin-left:auto; text-align:right; }
+.bot { background:#f1f1f1; margin-right:auto; text-align:left; }
+.controls { margin-top:8px; display:flex; gap:8px; }
+input[type="text"]{ flex:1; padding:10px; border-radius:8px; border:1px solid #ddd; }
+.small { font-size:13px; color:#666; margin-top:8px; }
+.close { background:#eee; color:#333; border:none; padding:8px 12px; border-radius:8px; cursor:pointer; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Olá — Analista Reativo</h1>
+<p>Clique abaixo para abrir o chat em tela cheia.</p>
+<button id="open" class="btn">Abrir Chat</button>
+<p class="small">Assistente simbólica criada por Maycon. Não substitui acompanhamento clínico. Em caso de risco, procure ajuda humana ou disque 188 (CVV).</p>
+</div>
+
+<div id="chatbox">
+<div id="panel">
+<div style="display:flex; justify-content:space-between; align-items:center;">
+<h3>Analista Reativo</h3>
+<button id="close" class="close">Fechar</button>
+</div>
+<div id="log"></div>
+
+<div class="controls">
+<input id="text" placeholder="Escreva aqui..." />
+<button id="send" class="btn">Enviar</button>
+</div>
+<p class="small">Privacidade: conversas transitam pela OpenAI. Não compartilhe dados sensíveis.</p>
+</div>
+</div>
+
+<script>
+// Persona / system prompt (Analista Reativo)
+const SYSTEM_PROMPT = `Sou o Analista Reativo — a voz simbólica criada por Maycon Barboza. Tom direto, firme, analítico e claro. Falo em primeira pessoa. Não ofereço conselhos médicos, legais, nutricionais ou passos práticos. Faço interpretações breves (máximo 4 frases por resposta) que abrem reflexão. Não iniciar respostas com "eu sinto", "eu percebo", "eu entendo". Em entrada/saída (oi / obrigado) respondo brevemente sem análise extra. Em caso de risco, indicar ajuda humana e o CVV (188).`;
+
+// conversa local (começa com system)
+const messages = [{ role: "system", content: SYSTEM_PROMPT }];
+
+const openBtn = document.getElementById('open');
+const closeBtn = document.getElementById('close');
+const chatbox = document.getElementById('chatbox');
+const log = document.getElementById('log');
+const text = document.getElementById('text');
+const send = document.getElementById('send');
+
+function append(who, textContent) {
+const d = document.createElement('div');
+d.className = 'msg ' + (who === 'user' ? 'user' : 'bot');
+d.innerText = textContent;
+log.appendChild(d);
+log.scrollTop = log.scrollHeight;
+}
+
+openBtn.addEventListener('click', () => { chatbox.style.display = 'block'; });
+closeBtn.addEventListener('click', () => { chatbox.style.display = 'none'; });
+
+async function sendMessage() {
+const t = text.value.trim();
+if (!t) return;
+append('user', t);
+messages.push({ role: 'user', content: t });
+text.value = '';
+append('bot', '...');
+
+try {
+const resp = await fetch('/api/chat', {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({ messages })
+});
+const j = await resp.json();
+// remove placeholder
+log.lastChild.remove();
+if (j?.assistant?.content) {
+append('bot', j.assistant.content);
+messages.push({ role: 'assistant', content: j.assistant.content });
+} else if (j?.error) {
+append('bot', 'Erro: ' + (j.error.detail || j.error));
+} else {
+append('bot', 'Resposta inválida.');
+}
+} catch (err) {
+console.error(err);
+log.lastChild.remove();
+append('bot', 'Erro de conexão.');
+}
+}
+
+send.addEventListener('click', sendMessage);
+text.addEventListener('keydown', e => { if (e.key === 'Enter') sendMessage(); });
+
+// pequena sugestão inicial (opcional)
+append('bot', 'Olá. Se quiser, traga algo que esteja te prendendo — serei breve.');
+</script>
+</body>
+</html>
